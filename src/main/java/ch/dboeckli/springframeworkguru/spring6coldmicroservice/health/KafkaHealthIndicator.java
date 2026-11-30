@@ -2,6 +2,7 @@ package ch.dboeckli.springframeworkguru.spring6coldmicroservice.health;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.admin.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
@@ -26,10 +27,16 @@ public class KafkaHealthIndicator implements HealthIndicator {
 
     private boolean wasDownLastCheck = true;
 
+    @Autowired
     public KafkaHealthIndicator(KafkaTemplate<String, Object> kafkaTemplate, KafkaAdmin kafkaAdmin,
             @Value("${spring.kafka.bootstrap-servers}") String kafkaBootstrapServers) {
+        this(kafkaTemplate, AdminClient.create(kafkaAdmin.getConfigurationProperties()), kafkaBootstrapServers);
+    }
+
+    KafkaHealthIndicator(KafkaTemplate<String, Object> kafkaTemplate, AdminClient adminClient,
+            String kafkaBootstrapServers) {
         this.kafkaTemplate = kafkaTemplate;
-        this.adminClient = AdminClient.create(kafkaAdmin.getConfigurationProperties());
+        this.adminClient = adminClient;
         this.kafkaBootstrapServers = kafkaBootstrapServers;
     }
 
@@ -82,11 +89,19 @@ public class KafkaHealthIndicator implements HealthIndicator {
                 .withDetail("topics", topics.stream().map(TopicListing::name).toList())
                 .build();
         }
-        catch (Exception ex) {
-            wasDownLastCheck = true;
-            log.warn("### Kafka Server connection down to {}", kafkaBootstrapServers, ex);
-            return Health.down(ex).withDetail("kafkaBootstrapServers", kafkaBootstrapServers).build();
+        catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return kafkaDown(ex);
         }
+        catch (Exception ex) {
+            return kafkaDown(ex);
+        }
+    }
+
+    private Health kafkaDown(Exception ex) {
+        wasDownLastCheck = true;
+        log.warn("### Kafka Server connection down to {}", kafkaBootstrapServers, ex);
+        return Health.down(ex).withDetail("kafkaBootstrapServers", kafkaBootstrapServers).build();
     }
 
 }
