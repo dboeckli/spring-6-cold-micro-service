@@ -1,5 +1,13 @@
 # Spring Framework 6: Beginner to Guru — Spring 6 Cold Microservice
 
+[![Maven Build](https://github.com/dboeckli/spring-6-cold-micro-service/actions/workflows/maven-build.yml/badge.svg)](https://github.com/dboeckli/spring-6-cold-micro-service/actions/workflows/maven-build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_spring-6-cold-micro-service&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=dboeckli_spring-6-cold-micro-service)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_spring-6-cold-micro-service&metric=coverage)](https://sonarcloud.io/summary/new_code?id=dboeckli_spring-6-cold-micro-service)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_spring-6-cold-micro-service&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=dboeckli_spring-6-cold-micro-service)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_spring-6-cold-micro-service&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=dboeckli_spring-6-cold-micro-service)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_spring-6-cold-micro-service&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=dboeckli_spring-6-cold-micro-service)
+
 Spring Boot 4 / Spring Framework 6 Kafka microservice on Java 25. It consumes `drink.request.cold`
 events, simulates cold-drink preparation and publishes `drink.prepared` events back to Kafka.
 Actuator endpoints are exposed on port `8081`.
@@ -78,7 +86,7 @@ provides Kafka.
 Allow the kit source (GitHub without cloning):
 
 ```powershell
-sbx settings set kit.allowedSources --% "[\"docker.io/\",\"codeberg.org/dboeckli/\"]"
+sbx settings set kit.allowedSources --% "[\"docker.io/\",\"github.com/dboeckli/\",\"codeberg.org/dboeckli/\"]"
 ```
 
 Start a new sandbox:
@@ -213,3 +221,8 @@ kubectl run kafka-test --rm -it --image=apache/kafka:4.3.1 --namespace=spring-6-
 ```
 
 Use the Actuator endpoint to verify the application is healthy via NodePort **30081**.
+
+## Credits
+
+Many thanks to **John Thompson** ([@springframeworkguru](https://github.com/springframeworkguru), [springframework.guru](https://springframework.guru))
+for his excellent Spring Framework / Spring Boot courses on Udemy.
