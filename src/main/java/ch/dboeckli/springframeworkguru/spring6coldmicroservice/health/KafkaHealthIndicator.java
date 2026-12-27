@@ -1,8 +1,8 @@
 package ch.dboeckli.springframeworkguru.spring6coldmicroservice.health;
 
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.admin.*;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
@@ -21,23 +21,44 @@ public class KafkaHealthIndicator implements HealthIndicator {
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
-    private final AdminClient adminClient;
+    private final KafkaAdmin kafkaAdmin;
 
     private final String kafkaBootstrapServers;
 
+    private AdminClient adminClient;
+
     private boolean wasDownLastCheck = true;
 
-    @Autowired
     public KafkaHealthIndicator(KafkaTemplate<String, Object> kafkaTemplate, KafkaAdmin kafkaAdmin,
             @Value("${spring.kafka.bootstrap-servers}") String kafkaBootstrapServers) {
-        this(kafkaTemplate, AdminClient.create(kafkaAdmin.getConfigurationProperties()), kafkaBootstrapServers);
+        this.kafkaTemplate = kafkaTemplate;
+        this.kafkaAdmin = kafkaAdmin;
+        this.kafkaBootstrapServers = kafkaBootstrapServers;
     }
 
-    KafkaHealthIndicator(KafkaTemplate<String, Object> kafkaTemplate, AdminClient adminClient,
-            String kafkaBootstrapServers) {
-        this.kafkaTemplate = kafkaTemplate;
-        this.adminClient = adminClient;
-        this.kafkaBootstrapServers = kafkaBootstrapServers;
+    @PreDestroy
+    void shutdown() {
+        AdminClient client = this.adminClient;
+        if (client == null) {
+            return;
+        }
+        try {
+            client.close();
+        }
+        catch (Exception ex) {
+            log.error("Failed to close Kafka AdminClient cleanly", ex);
+        }
+    }
+
+    protected AdminClient createAdminClient() {
+        return AdminClient.create(this.kafkaAdmin.getConfigurationProperties());
+    }
+
+    private synchronized AdminClient adminClient() {
+        if (this.adminClient == null) {
+            this.adminClient = createAdminClient();
+        }
+        return this.adminClient;
     }
 
     @Override
@@ -56,10 +77,12 @@ public class KafkaHealthIndicator implements HealthIndicator {
             DescribeClusterResult describeCluster;
             Collection<TopicListing> topics;
 
-            ListGroupsResult consumerGroups = adminClient.listGroups();
+            AdminClient client = adminClient();
+            ListGroupsOptions listGroupsOptions = new ListGroupsOptions().timeoutMs(1000);
+            ListGroupsResult consumerGroups = client.listGroups(listGroupsOptions);
             groups = consumerGroups.all().get(5, TimeUnit.SECONDS);
-            describeCluster = adminClient.describeCluster(new DescribeClusterOptions().timeoutMs(1000));
-            ListTopicsResult topicsResult = adminClient.listTopics();
+            describeCluster = client.describeCluster(new DescribeClusterOptions().timeoutMs(1000));
+            ListTopicsResult topicsResult = client.listTopics();
             topics = topicsResult.listings().get(5, TimeUnit.SECONDS);
 
             if (wasDownLastCheck) {
@@ -91,17 +114,15 @@ public class KafkaHealthIndicator implements HealthIndicator {
         }
         catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            return kafkaDown(ex);
+            wasDownLastCheck = true;
+            log.warn("### Kafka Server connection interrupted for {}", kafkaBootstrapServers, ex);
+            return Health.down(ex).withDetail("kafkaBootstrapServers", kafkaBootstrapServers).build();
         }
         catch (Exception ex) {
-            return kafkaDown(ex);
+            wasDownLastCheck = true;
+            log.warn("### Kafka Server connection down to {}", kafkaBootstrapServers, ex);
+            return Health.down(ex).withDetail("kafkaBootstrapServers", kafkaBootstrapServers).build();
         }
-    }
-
-    private Health kafkaDown(Exception ex) {
-        wasDownLastCheck = true;
-        log.warn("### Kafka Server connection down to {}", kafkaBootstrapServers, ex);
-        return Health.down(ex).withDetail("kafkaBootstrapServers", kafkaBootstrapServers).build();
     }
 
 }
