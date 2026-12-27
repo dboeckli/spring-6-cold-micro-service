@@ -116,6 +116,18 @@ The sandbox mounts the repo via filesystem passthrough, which blocks symlinks â€
 (prettier) would fail with `EPERM` unless npm skips bin links. The kit sets `npm_config_bin_links=false`
 globally, so no manual export is needed.
 
+## Tests (Testcontainers)
+
+- Unit tests (`*Test`): `./mvnw test`. `DrinkRequestListenerTest` uses `@EmbeddedKafka` (profile `test`) and
+  needs no Docker container.
+- Integration tests (`*IT`, profile `it`): `./mvnw verify` / `./mvnw clean verify`. They start Kafka from
+  `compose.yaml` via Testcontainers `ComposeContainer` (`ComposeTestSupport`) â€” isolated Compose project
+  per test class, dynamic host ports (`KAFKA_HOST_PORT`, `KAFKA_HOST_PORT_29092`, `KAFKA_HOST_PORT_9093`)
+  and dynamic Kafka bootstrap/advertised listener. Docker with Compose must be running.
+- Containers are stopped cleanly per class (`compose down -v`); tests do not use
+  `spring.docker.compose.*` (`skip.in-tests: true` in the main configs). Helm sets
+  `SPRING_DOCKER_COMPOSE_ENABLED=false`.
+
 ## Running Locally
 
 Start the application with `./mvnw spring-boot:run`. Spring Boot Docker Compose auto-starts
